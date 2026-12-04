@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Sign in securely to your ReconLens OSINT intelligence workspace.">
-  <title>Sign in · ReconLens OSINT Dashboard</title>
+  <meta name="description" content="{% if signup %}Create a ReconLens analyst account securely.{% else %}Sign in securely to your ReconLens OSINT intelligence workspace.{% endif %}">
+  <title>{% if signup %}Sign up{% else %}Sign in{% endif %} · ReconLens OSINT Dashboard</title>
   <script src="{{ url_for('static', filename='js/theme-init.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23E8000D'/%3E%3Ccircle cx='14' cy='14' r='7' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='m19 19 6 6' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body class="auth-page">
-  <a class="skip-link" href="#login-form">Skip to sign in</a>
+  <a class="skip-link" href="#{% if signup %}signup-form{% else %}login-form{% endif %}">Skip to {% if signup %}sign up{% else %}sign in{% endif %}</a>
 
   <header class="auth-header">
     <div class="auth-header-inner">
@@ -84,8 +84,8 @@
             </span>
           </div>
 
-          <h2 id="auth-login-title" class="auth-title">Welcome back<span class="auth-title-dot">.</span></h2>
-          <p class="auth-intro">Choose your access type and sign in to continue.</p>
+          <h2 id="auth-login-title" class="auth-title">{% if signup %}Create your account{% else %}Welcome back{% endif %}<span class="auth-title-dot">.</span></h2>
+          <p class="auth-intro">{% if signup %}Register for an analyst workspace. Administrator access is invitation-only.{% else %}Choose your access type and sign in to continue.{% endif %}</p>
 
           {% if error %}
           <div class="auth-alert" role="alert" id="auth-error">
@@ -94,9 +94,10 @@
           </div>
           {% endif %}
 
-          <form id="login-form" class="auth-form" action="{{ url_for('security.login_post') }}" method="post">
+          <form id="{% if signup %}signup-form{% else %}login-form{% endif %}" class="auth-form" action="{{ url_for('security.signup_post') if signup else url_for('security.login_post') }}" method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
+            {% if not signup %}
             <fieldset class="auth-role-select">
               <legend>Sign in as</legend>
               <div class="auth-role-grid">
@@ -122,6 +123,7 @@
                 </div>
               </div>
             </fieldset>
+            {% endif %}
 
             <div class="auth-input-group">
               <label for="username">Username</label>
@@ -139,16 +141,35 @@
                 <span class="auth-input-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
                 </span>
-                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                <input id="password" name="password" type="password" autocomplete="{% if signup %}new-password{% else %}current-password{% endif %}" placeholder="{% if signup %}Choose a strong password{% else %}Enter your password{% endif %}" {% if signup %}minlength="12" maxlength="128"{% endif %} required>
                 <button type="button" id="toggle-password" class="password-toggle auth-password-toggle" aria-controls="password" aria-pressed="false" aria-label="Show password">Show</button>
               </div>
             </div>
 
+            {% if signup %}
+            <div class="auth-input-group">
+              <label for="confirm_password">Confirm password</label>
+              <div class="auth-input-wrap password-field auth-password-wrap">
+                <span class="auth-input-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                </span>
+                <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Repeat your password" required>
+                <button type="button" id="toggle-confirm-password" class="password-toggle auth-password-toggle" aria-controls="confirm_password" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+            </div>
+            {% endif %}
+
             <button type="submit" class="auth-submit btn btn-primary">
-              <span id="login-submit-text">Sign in to dashboard</span>
+              <span id="login-submit-text">{% if signup %}Create analyst account{% else %}Sign in to dashboard{% endif %}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
             </button>
-            <p class="auth-help">No account or can't access yours? <span>Contact your team administrator.</span></p>
+            {% if signup %}
+              <p class="auth-help">Already registered? <a class="auth-inline-link" href="{{ url_for('security.login') }}">Sign in</a></p>
+            {% elif config.ALLOW_SELF_SIGNUP %}
+              <p class="auth-help">New to ReconLens? <a class="auth-inline-link" href="{{ url_for('security.signup') }}">Create an account</a></p>
+            {% else %}
+              <p class="auth-help">No account? <span>Contact your team administrator.</span></p>
+            {% endif %}
           </form>
         </div>
         <p class="auth-below-card"><span aria-hidden="true">✦</span> AUTHORISED ACCESS ONLY <span class="auth-bottom-sep">·</span> PASSIVE INTELLIGENCE PLATFORM</p>
@@ -158,7 +179,7 @@
 
   <footer class="auth-footer">
     <span>© ReconLens · Digital exposure intelligence</span>
-    <span>Access is limited to accounts provisioned by an administrator.</span>
+    <span>{% if config.ALLOW_SELF_SIGNUP %}Self-registration creates analyst accounts only.{% else %}Access is limited to accounts provisioned by an administrator.{% endif %}</span>
   </footer>
   <script src="{{ url_for('static', filename='js/login.js') }}"></script>
 </body>

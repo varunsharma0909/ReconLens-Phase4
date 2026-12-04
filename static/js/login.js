@@ -1,9 +1,10 @@
 "use strict";
 
 document.addEventListener("DOMContentLoaded", () => {
-  const field = document.getElementById("password");
-  const toggle = document.getElementById("toggle-password");
-  if (field && toggle) {
+  for (const [fieldId, toggleId] of [["password", "toggle-password"], ["confirm_password", "toggle-confirm-password"]]) {
+    const field = document.getElementById(fieldId);
+    const toggle = document.getElementById(toggleId);
+    if (!field || !toggle) continue;
     toggle.addEventListener("click", () => {
       const visible = field.type === "password";
       field.type = visible ? "text" : "password";

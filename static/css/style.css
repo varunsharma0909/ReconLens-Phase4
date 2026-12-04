@@ -833,6 +833,8 @@ table.data td.num { font-variant-numeric: tabular-nums; }
 .auth-page .auth-submit svg { width: 20px; height: 20px; }
 .auth-help { text-align: center; color: #9298a5; font: 400 12px/1.6 var(--sans); margin: 20px auto 0; }
 .auth-help span { color: #d6dae2; }
+.auth-inline-link { color: #ff7a82; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.auth-inline-link:hover, .auth-inline-link:focus-visible { color: #fff; }
 .auth-below-card { color: #858b96; text-align: center; font: 500 10px/1.6 var(--mono); letter-spacing: 1.3px; margin: 24px 0 0; }
 .auth-below-card > span:first-child { color: #59c1bc; }
 .auth-bottom-sep { color: #ff4651; margin: 0 7px; }

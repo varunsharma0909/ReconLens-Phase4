@@ -185,6 +185,22 @@ For first-time setup without running the server, use `setup.bat`, then
 Docker, Render and production Gunicorn require a secure `SECRET_KEY` set as a
 **private environment variable**, rather than auto-generating it.
 
+## Optional public analyst sign-up (Phase 4 demo)
+
+To display **Create an account** on the professional login screen and allow
+visitors to register a standard analyst account, set `ALLOW_SELF_SIGNUP=true`
+in Render's **Environment** and redeploy. It is **off by default**.
+
+New accounts have role `analyst` only (never `admin`), use 12–128-character
+passwords, require matching confirmation and a CSRF token, are rate-limited,
+and are logged in after account creation. The database must be accessible.
+
+Public registration has **no email verification, invitations, or anti-bot
+challenge** in Phase 4. Keep it disabled for real customer deployments;
+only opt in for a controlled academic demo. To create an administrator, use
+the trusted Flask CLI `python -m flask --app app:create_app create-user admin1 --role admin`
+with a configured connection to the *same* PostgreSQL database.
+
 ## 3. Using the dashboard
 
 1. Keep the header switch on **Demo**.
@@ -231,7 +247,7 @@ After editing `.env`, stop the server (CTRL+C) and start it again.
 
 or double-click `run_tests.bat`. The test suite uses mocked network responses, so it
 needs no internet and never queries real targets. **Record the actual count printed by pytest**;
-the number changes as tests are added. **Verified result:** `156 passed in 1.10s` on Python 3.12 in [GitHub Actions run #45226376678](https://github.com/varunsharma0909/ReconLens-OSINT/actions/runs/45226376678) (23 November 2026). This includes the newly added four-provider mocked tests. The old `132 passed` figure was incorrect.
+the number changes as tests are added. **Verified result:** `156 passed in 1.10s` on Python 3.12 in [GitHub Actions run #45226376678](https://github.com/varunsharma0909/ReconLens-OSINT/actions/runs/45226376678) (23 November 2026; recorded before the Phase 4 tests were added; rerun `python -m pytest -q` for the current count). This includes the newly added four-provider mocked tests. The old `132 passed` figure was incorrect.
 
 ## 5. Project structure
 

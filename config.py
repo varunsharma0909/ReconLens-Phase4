@@ -39,6 +39,7 @@ class Config:
     RATELIMIT_STORAGE_URI = REDIS_URL or "memory://"
     RATELIMIT_STORAGE_OPTIONS = {"socket_connect_timeout": 4} if REDIS_URL else {}
     ALLOW_LIVE_MODE = _bool("ALLOW_LIVE_MODE", False)
+    ALLOW_SELF_SIGNUP = _bool("ALLOW_SELF_SIGNUP", False)
     SESSION_COOKIE_SECURE = _bool("SESSION_COOKIE_SECURE", True)
 
     VIRUSTOTAL_API_KEY = os.getenv("VIRUSTOTAL_API_KEY", "").strip()

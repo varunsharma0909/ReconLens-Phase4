@@ -1,7 +1,7 @@
 """Phase-1 small-team authentication, authorization and audit helpers.
 
-Only a local admin can provision accounts via the Flask CLI; self-registration
-is deliberately disabled. Production requires a stable SECRET_KEY.
+Administrators are provisioned by a trusted CLI. Optional public sign-up
+creates analyst accounts only. Production requires a stable SECRET_KEY.
 """
 from __future__ import annotations
 
@@ -61,7 +61,13 @@ def require_authentication_and_csrf():
         return None
     if request.endpoint == "static" or request.path == "/api/health":
         return None
-    if request.endpoint in {"security.login", "security.login_post"}:
+    # When public signup is disabled, reject both GET and POST before
+    # CSRF validation so the route is consistently unavailable (404).
+    if (request.endpoint in {"security.signup", "security.signup_post"}
+            and not current_app.config.get("ALLOW_SELF_SIGNUP", False)):
+        abort(404)
+    if request.endpoint in {"security.login", "security.login_post",
+                            "security.signup", "security.signup_post"}:
         if request.method == "POST" and not valid_csrf():
             return deny(403, "csrf_failed", "Invalid or missing CSRF token.")
         return None
@@ -122,6 +128,68 @@ def init_security(app):
                                selected_role="analyst", username="")
 
     from extensions import limiter
+
+    @bp.get("/signup")
+    def signup():
+        if not current_app.config.get("ALLOW_SELF_SIGNUP", False):
+            abort(404)
+        if current_user():
+            return redirect("/")
+        return render_template("login.html", signup=True, csrf_token=csrf_token(),
+                               error=None, username="")
+
+    @bp.post("/signup")
+    @limiter.limit("3 per hour")
+    def signup_post():
+        # Public registration is deliberately opt-in. Never allow creating admins.
+        if not current_app.config.get("ALLOW_SELF_SIGNUP", False):
+            abort(404)
+        if current_user():
+            return redirect("/")
+
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirmation = request.form.get("confirm_password", "")
+
+        def rejected(message, status=400):
+            return render_template("login.html", signup=True, csrf_token=csrf_token(),
+                                   error=message, username=username), status
+
+        if not USERNAME.fullmatch(username):
+            return rejected("Username must be 3–40 letters, numbers, dots, underscores or dashes.")
+        if not 12 <= len(password) <= 128:
+            return rejected("Use a password between 12 and 128 characters.")
+        if not hmac.compare_digest(password, confirmation):
+            return rejected("Passwords do not match.")
+
+        db = get_db()
+        if db.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (username,)).fetchone():
+            return rejected("That username is already taken.", 409)
+
+        try:
+            db.execute(
+                "INSERT INTO users(username,password_hash,role,created_at) VALUES(?,?,?,?)",
+                (username, generate_password_hash(password, method="scrypt"),
+                 "analyst", datetime.now(timezone.utc).isoformat()),
+            )
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            # Race-safe handling if another request registered the same name.
+            if "unique" in str(exc).lower() or "duplicate key" in str(exc).lower():
+                return rejected("That username is already taken.", 409)
+            raise
+
+        user = db.execute(
+            "SELECT id, username, role, active FROM users WHERE LOWER(username) = LOWER(?)",
+            (username,),
+        ).fetchone()
+        session.clear()
+        session["user_id"] = user["id"]
+        g.security_user = dict(user)
+        csrf_token()
+        audit("self_signup", "account", actor_id=user["id"])
+        return redirect("/")
 
     @bp.post("/login")
     @limiter.limit("5 per minute")
