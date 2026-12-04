@@ -1,0 +1,62 @@
+name: Build complete Windows test ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/team-auth-audit]
+    paths:
+      - 'START_RECONLENS_WINDOWS.bat'
+      - 'prepare_local_env.py'
+      - 'security.py'
+      - 'database/**'
+      - 'config.py'
+      - 'app.py'
+      - 'extensions.py'
+      - 'requirements.txt'
+      - 'render.yaml'
+      - 'docs/PHASE2_POSTGRES_REDIS_RENDER.md'
+      - 'scripts/**'
+      - 'tests/test_phase2_integration.py'
+      - 'tests/test_phase3_queue.py'
+      - 'worker.py'
+      - 'jobs.py'
+      - 'routes/common.py'
+      - 'routes/job_routes.py'
+      - 'static/js/scan_form.js'
+      - 'docker-compose.phase3.yml'
+      - 'docs/PHASE3_LOCAL_TESTING.md'
+      - 'START_PHASE3_WORKER_WINDOWS.bat'
+      - 'templates/login.html'
+      - 'templates/base.html'
+      - 'static/js/login.js'
+      - 'static/css/style.css'
+      - 'tests/test_team_security.py'
+      - '.github/workflows/windows-test-zip.yml'
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble clean source ZIP (no secret or local database)
+        run: |
+          python scripts/export_clean_zip.py
+          mv ReconLens-GitHub-Ready.zip ReconLens-Phase4-Windows-Source.zip
+          python - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("ReconLens-Phase4-Windows-Source.zip") as z:
+              assert z.testzip() is None
+              names = z.namelist()
+              assert "ReconLens/prepare_local_env.py" in names
+              assert "ReconLens/START_RECONLENS_WINDOWS.bat" in names
+              assert "ReconLens/templates/login.html" in names
+              assert "ReconLens/.env" not in names
+          PY
+      - name: Upload ready-to-test project ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReconLens-Phase4-Windows-Source
+          path: ReconLens-Phase4-Windows-Source.zip
+          retention-days: 30

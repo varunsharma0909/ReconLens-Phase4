@@ -1,0 +1,28 @@
+# LOCAL DEVELOPMENT ONLY. All exposed ports bind to the host's loopback interface.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: reconlens
+      POSTGRES_USER: reconlens
+      POSTGRES_PASSWORD: reconlens-local-dev-only
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - reconlens_phase3_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reconlens -d reconlens"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  reconlens_phase3_db:

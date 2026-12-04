@@ -1,0 +1,104 @@
+name: ReconLens verification
+
+on:
+  push:
+    branches: [main, feature/team-auth-audit]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-dev.txt
+      - name: Run offline pytest suite and record exact count
+        run: |
+          set -o pipefail
+          python -m pytest -q 2>&1 | tee pytest-summary.txt
+      - name: Generate measured fictional demo benchmark
+        run: |
+          python tests/build_demo_benchmark.py | tee benchmark-summary.txt
+          python tests/evaluate_osint.py tests/benchmark_demo_results.csv
+      - name: Run reproducible score-weight sensitivity analysis
+        run: python tests/score_sensitivity.py | tee sensitivity-summary.txt
+      - name: Execute safe application-level submission checks
+        run: python tests/run_submission_checks.py | tee submission-checks-summary.txt
+      - name: Print measured demo benchmark rows
+        run: cat tests/benchmark_demo_results.csv
+      - name: Measure local HTTP demo response times
+        run: |
+          set -euo pipefail
+          python -c "from app import create_app; app=create_app({'TESTING': True, 'AUTH_TEST_BYPASS': True, 'SECRET_KEY': 'ci-only-secret', 'SESSION_COOKIE_SECURE': False}); app.run(host='127.0.0.1', port=5000)" > /tmp/reconlens-app.log 2>&1 &
+          APP_PID=$!
+          trap "kill $APP_PID 2>/dev/null || true" EXIT
+          sleep 3
+          if ! kill -0 "$APP_PID" 2>/dev/null; then cat /tmp/reconlens-app.log; exit 1; fi
+          python tests/measure_performance.py --runs 2 | tee http-demo-performance.txt
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconlens-verification
+          path: |
+            pytest-summary.txt
+            benchmark-summary.txt
+            tests/benchmark_demo_results.csv
+            http-demo-performance.txt
+            submission-checks-summary.txt
+            tests/submission_checks_results.csv
+            sensitivity-summary.txt
+            tests/score_sensitivity_results.csv
+          if-no-files-found: warn
+
+  phase2-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: reconlens
+          POSTGRES_PASSWORD: integration-only-password
+          POSTGRES_DB: reconlens_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U reconlens -d reconlens_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PG_TEST_URL: postgresql://reconlens:integration-only-password@127.0.0.1:5432/reconlens_test
+      REDIS_TEST_URL: redis://127.0.0.1:6379/0
+      DATABASE_URL: postgresql://reconlens:integration-only-password@127.0.0.1:5432/reconlens_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      SECRET_KEY: phase3-ci-test-only-secret
+      SESSION_COOKIE_SECURE: "false"
+      ALLOW_LIVE_MODE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Test PostgreSQL, Redis, and background worker integration
+        run: python -m pytest -q tests/test_phase2_integration.py
